@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  museum-bot:
+    build: .
+    container_name: museum-telegram-bot
+    restart: unless-stopped
+    volumes:
+      # Монтируем config.json (создайте его перед запуском)
+      - ./config.json:/app/config.json:ro
+      # Монтируем директории для сохранения данных
+      - ./data:/app/data
+      - ./logs:/app/logs
+      # Монтируем Telethon session (создается при первом запуске)
+      - ./museum_bot.session:/app/museum_bot.session
+    environment:
+      - TZ=Europe/Moscow
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# Для использования PostgreSQL вместо SQLite (опционально):
+#  postgres:
+#    image: postgres:15-alpine
+#    container_name: museum-bot-db
+#    restart: unless-stopped
+#    environment:
+#      POSTGRES_DB: museum_bot
+#      POSTGRES_USER: museum
+#      POSTGRES_PASSWORD: secure_password_here
+#    volumes:
+#      - postgres_data:/var/lib/postgresql/data
+#    ports:
+#      - "5432:5432"
+
+#volumes:
+#  postgres_data:
