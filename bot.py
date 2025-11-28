@@ -14,14 +14,10 @@ from telethon_client import TelethonMonitor
 from utils.logging import setup_logging
 from utils.helpers import load_config
 from handlers import menu, keywords, channels, monitoring
+from app_context import app_context
 
 # Глобальные переменные
 logger = None
-config = None
-bot = None
-dp = None
-db = None
-telethon_monitor = None
 monitoring_task = None
 
 
@@ -33,19 +29,20 @@ async def on_mention_found(mention_data: dict):
         mention_data: данные об упоминании
     """
     try:
-        admin_id = config['telegram']['admin_id']
-        await monitoring.send_mention_notification(bot, admin_id, mention_data)
+        admin_id = app_context.config['telegram']['admin_id']
+        await monitoring.send_mention_notification(app_context.bot, admin_id, mention_data)
     except Exception as e:
         logger.error(f"Ошибка отправки уведомления о упоминании: {e}")
 
 
 async def init_app():
     """Инициализация приложения."""
-    global logger, config, bot, dp, db, telethon_monitor
+    global logger
 
     # Загружаем конфигурацию
     try:
         config = load_config("config.json")
+        app_context.set_config(config)
     except FileNotFoundError:
         print("❌ Файл config.json не найден!")
         print("Создайте config.json на основе config.example.json")
@@ -71,6 +68,7 @@ async def init_app():
     db_config = config.get('database', {})
     db = Database(db_config.get('path', 'data/mentions.db'))
     await db.init_db()
+    app_context.set_db(db)
     logger.info("База данных инициализирована")
 
     # Инициализируем aiogram бота
@@ -79,6 +77,7 @@ async def init_app():
         token=bot_token,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML)
     )
+    app_context.set_bot(bot)
     logger.info("Aiogram бот инициализирован")
 
     # Создаем диспетчер
@@ -107,6 +106,7 @@ async def init_app():
 
         # Устанавливаем callback для уведомлений
         telethon_monitor.on_mention_found = on_mention_found
+        app_context.set_telethon_monitor(telethon_monitor)
 
         await telethon_monitor.start()
         logger.info("Telethon монитор инициализирован")
@@ -124,7 +124,10 @@ async def init_app():
 
 async def start_monitoring_task():
     """Запускает задачу мониторинга."""
-    global telethon_monitor, monitoring_task
+    global monitoring_task
+
+    telethon_monitor = app_context.telethon_monitor
+    config = app_context.config
 
     if not telethon_monitor:
         logger.error("Telethon монитор не инициализирован")
@@ -153,20 +156,18 @@ async def start_monitoring_task():
 
 async def shutdown(signal_type=None):
     """Корректное завершение работы бота."""
-    global bot, telethon_monitor
-
     if signal_type:
         logger.info(f"Получен сигнал {signal_type.name}, завершение работы...")
     else:
         logger.info("Завершение работы бота...")
 
     # Останавливаем Telethon монитор
-    if telethon_monitor:
-        await telethon_monitor.stop()
+    if app_context.telethon_monitor:
+        await app_context.telethon_monitor.stop()
 
     # Закрываем бота
-    if bot:
-        await bot.session.close()
+    if app_context.bot:
+        await app_context.bot.session.close()
 
     logger.info("Бот остановлен")
     logger.info("=" * 80)
@@ -179,14 +180,12 @@ def handle_signal(sig):
 
 async def main():
     """Главная функция."""
-    global bot, dp, db, telethon_monitor
-
     try:
         # Инициализация
         bot, dp, db, telethon_monitor = await init_app()
 
         # Уведомляем админа о запуске
-        admin_id = config['telegram']['admin_id']
+        admin_id = app_context.config['telegram']['admin_id']
         try:
             await bot.send_message(
                 admin_id,

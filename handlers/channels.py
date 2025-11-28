@@ -1,5 +1,6 @@
 """Обработчики для управления каналами."""
 import logging
+import aiosqlite
 from aiogram import Router, F
 from aiogram.filters import Command, StateFilter
 from aiogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery
@@ -55,9 +56,9 @@ def get_channels_keyboard(channels: list) -> InlineKeyboardMarkup:
 @router.message(F.text == "📢 Каналы")
 async def show_channels(message: Message):
     """Показывает все отслеживаемые каналы."""
-    from bot import db
+    from app_context import app_context
 
-    channels = await db.get_channels(active_only=True)
+    channels = await app_context.db.get_channels(active_only=True)
 
     if not channels:
         text = """
@@ -110,8 +111,9 @@ async def callback_add_channel(callback: CallbackQuery, state: FSMContext):
 @router.message(ChannelStates.waiting_for_channel)
 async def process_new_channel(message: Message, state: FSMContext):
     """Обрабатывает новый канал."""
-    from bot import telethon_monitor
+    from app_context import app_context
 
+    telethon_monitor = app_context.telethon_monitor
     channel_username = message.text.strip().lstrip('@')
 
     if not channel_username:
@@ -132,8 +134,7 @@ async def process_new_channel(message: Message, state: FSMContext):
         await state.clear()
 
         # Показываем обновленный список
-        from bot import db
-        channels = await db.get_channels(active_only=True)
+        channels = await app_context.db.get_channels(active_only=True)
         await message.answer(
             f"📢 Всего каналов: <b>{len(channels)}</b>",
             reply_markup=get_channels_keyboard(channels),
@@ -152,15 +153,14 @@ async def process_new_channel(message: Message, state: FSMContext):
 @router.callback_query(F.data.startswith("channel_delete_"))
 async def callback_delete_channel(callback: CallbackQuery):
     """Удаляет канал из мониторинга."""
-    from bot import db
+    from app_context import app_context
 
+    db = app_context.db
     channel_id = int(callback.data.replace("channel_delete_", ""))
 
-    # В реальной реализации нужно добавить метод удаления в Database
-    # Для демонстрации просто помечаем как неактивный
     try:
         # Обновляем статус канала
-        async with db._get_connection() as conn:
+        async with aiosqlite.connect(db.db_path) as conn:
             await conn.execute(
                 "UPDATE channels SET is_active = 0 WHERE channel_id = ?",
                 (channel_id,)
@@ -191,8 +191,9 @@ async def callback_delete_channel(callback: CallbackQuery):
 @router.callback_query(F.data.startswith("channel_info_"))
 async def callback_channel_info(callback: CallbackQuery):
     """Показывает информацию о канале."""
-    from bot import db
+    from app_context import app_context
 
+    db = app_context.db
     channel_id = int(callback.data.replace("channel_info_", ""))
 
     # Получаем информацию о канале

@@ -54,8 +54,9 @@ def get_keywords_keyboard(keywords: list) -> InlineKeyboardMarkup:
 @router.message(F.text == "⚙️ Ключевые слова")
 async def show_keywords(message: Message):
     """Показывает все ключевые слова."""
-    from bot import telethon_monitor
+    from app_context import app_context
 
+    telethon_monitor = app_context.telethon_monitor
     if not telethon_monitor:
         await message.answer("❌ Telethon монитор не инициализирован")
         return
@@ -106,9 +107,11 @@ async def callback_add_keyword(callback: CallbackQuery, state: FSMContext):
 @router.message(KeywordStates.waiting_for_keyword)
 async def process_new_keyword(message: Message, state: FSMContext):
     """Обрабатывает новое ключевое слово."""
-    from bot import telethon_monitor, config
+    from app_context import app_context
     from utils.helpers import save_config
 
+    telethon_monitor = app_context.telethon_monitor
+    config = app_context.config
     keyword = message.text.strip()
 
     if not keyword:
@@ -149,9 +152,11 @@ async def process_new_keyword(message: Message, state: FSMContext):
 @router.callback_query(F.data.startswith("keyword_delete_"))
 async def callback_delete_keyword(callback: CallbackQuery):
     """Удаляет ключевое слово."""
-    from bot import telethon_monitor, config
+    from app_context import app_context
     from utils.helpers import save_config
 
+    telethon_monitor = app_context.telethon_monitor
+    config = app_context.config
     keyword = callback.data.replace("keyword_delete_", "")
 
     # Удаляем из монитора
@@ -185,8 +190,6 @@ async def callback_delete_keyword(callback: CallbackQuery):
 @router.callback_query(F.data.startswith("keyword_info_"))
 async def callback_keyword_info(callback: CallbackQuery):
     """Показывает информацию о ключевом слове."""
-    from bot import db
-
     keyword = callback.data.replace("keyword_info_", "")
 
     # Получаем статистику по этому ключевому слову

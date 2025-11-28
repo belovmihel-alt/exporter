@@ -15,8 +15,9 @@ router = Router()
 @router.callback_query(F.data == "monitoring_start")
 async def callback_start_monitoring(callback: CallbackQuery):
     """Запускает мониторинг."""
-    from bot import telethon_monitor, monitoring_task
+    from app_context import app_context
 
+    telethon_monitor = app_context.telethon_monitor
     if not telethon_monitor:
         await callback.answer("❌ Telethon монитор не инициализирован", show_alert=True)
         return
@@ -47,8 +48,9 @@ async def callback_start_monitoring(callback: CallbackQuery):
 @router.callback_query(F.data == "monitoring_stop")
 async def callback_stop_monitoring(callback: CallbackQuery):
     """Останавливает мониторинг."""
-    from bot import telethon_monitor
+    from app_context import app_context
 
+    telethon_monitor = app_context.telethon_monitor
     if not telethon_monitor:
         await callback.answer("❌ Telethon монитор не инициализирован", show_alert=True)
         return
@@ -78,8 +80,10 @@ async def callback_stop_monitoring(callback: CallbackQuery):
 @router.callback_query(F.data == "monitoring_status")
 async def callback_monitoring_status(callback: CallbackQuery):
     """Обновляет статус мониторинга."""
-    from bot import telethon_monitor, db
+    from app_context import app_context
 
+    telethon_monitor = app_context.telethon_monitor
+    db = app_context.db
     if not telethon_monitor:
         await callback.answer("❌ Telethon монитор не инициализирован", show_alert=True)
         return
@@ -108,8 +112,9 @@ async def callback_monitoring_status(callback: CallbackQuery):
 @router.message(F.text == "📤 Экспорт")
 async def cmd_export(message: Message):
     """Экспортирует данные в CSV."""
-    from bot import db
+    from app_context import app_context
 
+    db = app_context.db
     try:
         await message.answer("📦 Подготовка данных для экспорта...")
 

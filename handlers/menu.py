@@ -141,10 +141,10 @@ async def cmd_help(message: Message):
 @router.message(F.text == "📊 Статистика")
 async def show_statistics(message: Message):
     """Показывает статистику."""
-    from bot import db
+    from app_context import app_context
 
     try:
-        stats = await db.get_statistics()
+        stats = await app_context.db.get_statistics()
 
         stats_text = f"""
 📊 <b>Статистика</b>
@@ -167,8 +167,9 @@ async def show_statistics(message: Message):
 @router.message(F.text == "▶️ Старт/Стоп")
 async def show_status(message: Message):
     """Показывает статус мониторинга."""
-    from bot import telethon_monitor
+    from app_context import app_context
 
+    telethon_monitor = app_context.telethon_monitor
     is_running = telethon_monitor.is_running if telethon_monitor else False
 
     status_text = f"""
